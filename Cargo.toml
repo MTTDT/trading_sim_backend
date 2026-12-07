@@ -27,3 +27,5 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 jsonwebtoken = { version = "11", features = ["rust_crypto"] }
 chrono = "0.4.45"
 axum-extra = { version = "0.12.6", features = ["cookie"] }
+sha2 = "0.11.1"
+hex = "0.4.3"

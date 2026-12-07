@@ -8,7 +8,9 @@ use serde::Deserialize;
 use uuid::Uuid;
 use utoipa::IntoParams;
 
+use crate::auth::CurrentUser;
 use crate::http_util::{deleted, ok_or_404};
+use crate::role_rules::require_admin;
 use crate::state::{AppError, AppState};
 use crate::stock::{NewStock, Stock, UpdateStock};
 
@@ -23,6 +25,7 @@ pub struct SearchQuery {
     responses(
         (status = 201, description = "Stock created", body = Stock),
         (status = 400, description = "Malformed JSON"),
+        (status = 403, description = "Admin only"),
         (status = 409, description = "Stock with this symbol and exchange already exists"),
         (status = 415, description = "Content-Type is not application/json"),
         (status = 422, description = "Missing or invalid fields")
@@ -31,11 +34,16 @@ pub struct SearchQuery {
 )]
 pub async fn create_single(
     State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
     Json(payload): Json<NewStock>,
 ) -> Result<(StatusCode, Json<Stock>), AppError> {
+    if !require_admin(&claims) {
+        return Err(AppError::Forbidden);
+    }
     let stock = Stock::create(&state.inner.db, &payload).await?;
     Ok((StatusCode::CREATED, Json(stock)))
 }
+
 #[utoipa::path(
     get, path = "/stocks",
     params(SearchQuery),
@@ -47,6 +55,7 @@ pub async fn create_single(
 )]
 pub async fn get_all(
     State(state): State<AppState>,
+    CurrentUser(_claims): CurrentUser,
     Query(params): Query<SearchQuery>,
 ) -> Result<(StatusCode, Json<Vec<Stock>>), AppError> {
     let list = Stock::get_all(&state.inner.db, params.q.as_deref()).await?;
@@ -65,6 +74,7 @@ pub async fn get_all(
 )]
 pub async fn get_one(
     State(state): State<AppState>,
+    CurrentUser(_claims): CurrentUser,
     Path(id): Path<Uuid>,
 ) -> Result<Response, AppError> {
     Ok(ok_or_404(Stock::get_by_id(&state.inner.db, id).await?))
@@ -77,18 +87,22 @@ pub async fn get_one(
     responses(
         (status = 200, description = "Stock updated", body = Stock),
         (status = 400, description = "Invalid UUID or malformed JSON"),
+        (status = 403, description = "Admin only"),
         (status = 404, description = "Stock not found"),
         (status = 409, description = "Symbol and exchange already used by another stock"),
         (status = 422, description = "Invalid fields")
     ),
     tag = "stocks"
 )]
-
 pub async fn update(
     State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
     Path(id): Path<Uuid>,
     Json(payload): Json<UpdateStock>,
 ) -> Result<Response, AppError> {
+    if !require_admin(&claims) {
+        return Err(AppError::Forbidden);
+    }
     Ok(ok_or_404(Stock::update(&state.inner.db, id, &payload).await?))
 }
 
@@ -98,6 +112,7 @@ pub async fn update(
     responses(
         (status = 204, description = "Stock deleted"),
         (status = 400, description = "Invalid UUID"),
+        (status = 403, description = "Admin only"),
         (status = 404, description = "Stock not found"),
         (status = 409, description = "Stock is still held in a collection")
     ),
@@ -105,7 +120,11 @@ pub async fn update(
 )]
 pub async fn delete(
     State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, AppError> {
+    if !require_admin(&claims) {
+        return Err(AppError::Forbidden);
+    }
     Ok(deleted(Stock::delete(&state.inner.db, id).await?))
 }

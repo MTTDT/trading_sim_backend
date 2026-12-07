@@ -11,7 +11,8 @@ use crate::collection::{Collection, CollectionName};
 use crate::http_util::{deleted, ok_or_404};
 use crate::state::{AppError, AppState};
 use crate::strategy::Strategy;
-
+use crate::auth::{CurrentUser};
+use crate::role_rules::{require_admin, can_modify};
 #[utoipa::path(
     post, path = "/strategies/{sid}/collections",
     params(("sid" = Uuid, Path, description = "Strategy ID")),
@@ -25,13 +26,19 @@ use crate::strategy::Strategy;
         (status = 422, description = "Missing or invalid name")
     ),
     tag = "collections"
-)]pub async fn create_single(
+)]
+
+pub async fn create_single(
     State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
     Path(sid): Path<Uuid>,
     Json(payload): Json<CollectionName>,
 ) -> Result<Response, AppError> {
-    if Strategy::get_by_id(&state.inner.db, sid).await?.is_none() {
-        return Ok(StatusCode::NOT_FOUND.into_response());
+    let owner = Strategy::get_user_id(&state.inner.db, sid)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    if !can_modify(&claims, owner) {
+        return Err(AppError::Forbidden);
     }
     let c = Collection::create(&state.inner.db, sid, &payload.name).await?;
     Ok((StatusCode::CREATED, Json(c)).into_response())
@@ -46,12 +53,17 @@ use crate::strategy::Strategy;
         (status = 404, description = "Strategy not found")
     ),
     tag = "collections"
-)]pub async fn get_all(
+)]
+pub async fn get_all(
     State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
     Path(sid): Path<Uuid>,
 ) -> Result<Response, AppError> {
-    if Strategy::get_by_id(&state.inner.db, sid).await?.is_none() {
-        return Ok(StatusCode::NOT_FOUND.into_response());
+    let owner = Strategy::get_user_id(&state.inner.db, sid)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    if !can_modify(&claims, owner) {
+        return Err(AppError::Forbidden);
     }
     let list = Collection::get_for_strategy(&state.inner.db, sid).await?;
     Ok((StatusCode::OK, Json(list)).into_response())
@@ -73,8 +85,15 @@ use crate::strategy::Strategy;
 
 pub async fn get_one(
     State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
     Path((sid, cid)): Path<(Uuid, Uuid)>,
 ) -> Result<Response, AppError> {
+    let owner = Strategy::get_user_id(&state.inner.db, sid)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    if !can_modify(&claims, owner) {
+        return Err(AppError::Forbidden);
+    }
     Ok(ok_or_404(Collection::get_in_strategy(&state.inner.db, sid, cid).await?))
 }
 
@@ -96,9 +115,16 @@ pub async fn get_one(
 )]
 pub async fn update(
     State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
     Path((sid, cid)): Path<(Uuid, Uuid)>,
     Json(payload): Json<CollectionName>,
 ) -> Result<Response, AppError> {
+    let owner = Strategy::get_user_id(&state.inner.db, sid)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    if !can_modify(&claims, owner) {
+        return Err(AppError::Forbidden);
+    }
     Ok(ok_or_404(Collection::rename(&state.inner.db, sid, cid, &payload.name).await?))
 }
 
@@ -117,7 +143,14 @@ pub async fn update(
 )]
 pub async fn delete(
     State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
     Path((sid, cid)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, AppError> {
+    let owner = Strategy::get_user_id(&state.inner.db, sid)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    if !can_modify(&claims, owner) {
+        return Err(AppError::Forbidden);
+    }
     Ok(deleted(Collection::delete(&state.inner.db, sid, cid).await?))
 }

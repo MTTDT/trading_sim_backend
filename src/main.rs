@@ -9,8 +9,11 @@ mod indicator;
 mod http_util;
 mod strategy_indicator;
 mod holding;
+mod auth;
+mod oauth;
 mod filter_request;
 mod session_store;
+mod role_rules;
 use std::env;
 use state::AppState;
 use crate::{routes::build_router, user::User};
@@ -37,7 +40,7 @@ async fn main() {
         Err(e) => panic!("called `Result::unwrap()` on an `Err` value: {e:?}"),
     };
 
-    let session_layer = routes::auth::session_layer(state.inner.db.clone())
+    let session_layer = auth::session_layer(state.inner.db.clone())
         .await
         .expect("failed to set up session store");
 

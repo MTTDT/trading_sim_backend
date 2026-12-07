@@ -70,6 +70,7 @@ impl Indicator {
             .await
     }
 
+
     /// Built-in indicators (user_id IS NULL) can't be modified.
     pub async fn update(
         db: &PgPool,
@@ -100,5 +101,11 @@ impl Indicator {
             .execute(db)
             .await?;
         Ok(r.rows_affected() > 0)
+    }
+    pub async fn get_user_id(db: &PgPool, id: Uuid) -> Result<Option<Option<Uuid>>, sqlx::Error> {
+        sqlx::query_scalar::<_, Option<Uuid>>("SELECT user_id FROM indicators WHERE id = $1")
+            .bind(id)
+            .fetch_optional(db)
+            .await
     }
 }

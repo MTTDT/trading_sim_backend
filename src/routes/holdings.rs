@@ -6,11 +6,14 @@ use axum::{
 };
 use uuid::Uuid;
 
+use crate::auth::CurrentUser;
 use crate::collection::Collection;
 use crate::holding::{Holding, NewHolding, UpdateHolding};
 use crate::http_util::{deleted, ok_or_404};
+use crate::role_rules::can_modify;
 use crate::state::{AppError, AppState};
 use crate::stock::Stock;
+use crate::strategy::Strategy;
 
 async fn parent_exists(state: &AppState, sid: Uuid, cid: Uuid) -> Result<bool, AppError> {
     Ok(Collection::get_in_strategy(&state.inner.db, sid, cid).await?.is_some())
@@ -18,8 +21,15 @@ async fn parent_exists(state: &AppState, sid: Uuid, cid: Uuid) -> Result<bool, A
 
 pub async fn get_all(
     State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
     Path((sid, cid)): Path<(Uuid, Uuid)>,
 ) -> Result<Response, AppError> {
+    let owner = Strategy::get_user_id(&state.inner.db, sid)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    if !can_modify(&claims, owner) {
+        return Err(AppError::Forbidden);
+    }
     if !parent_exists(&state, sid, cid).await? {
         return Ok(StatusCode::NOT_FOUND.into_response());
     }
@@ -29,9 +39,16 @@ pub async fn get_all(
 
 pub async fn create_single(
     State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
     Path((sid, cid)): Path<(Uuid, Uuid)>,
     Json(payload): Json<NewHolding>,
 ) -> Result<Response, AppError> {
+    let owner = Strategy::get_user_id(&state.inner.db, sid)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    if !can_modify(&claims, owner) {
+        return Err(AppError::Forbidden);
+    }
     if !parent_exists(&state, sid, cid).await? {
         return Ok(StatusCode::NOT_FOUND.into_response());
     }
@@ -46,8 +63,15 @@ pub async fn create_single(
 
 pub async fn get_one(
     State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
     Path((sid, cid, id)): Path<(Uuid, Uuid, Uuid)>,
 ) -> Result<Response, AppError> {
+    let owner = Strategy::get_user_id(&state.inner.db, sid)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    if !can_modify(&claims, owner) {
+        return Err(AppError::Forbidden);
+    }
     if !parent_exists(&state, sid, cid).await? {
         return Ok(StatusCode::NOT_FOUND.into_response());
     }
@@ -56,9 +80,16 @@ pub async fn get_one(
 
 pub async fn update(
     State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
     Path((sid, cid, id)): Path<(Uuid, Uuid, Uuid)>,
     Json(payload): Json<UpdateHolding>,
 ) -> Result<Response, AppError> {
+    let owner = Strategy::get_user_id(&state.inner.db, sid)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    if !can_modify(&claims, owner) {
+        return Err(AppError::Forbidden);
+    }
     if !parent_exists(&state, sid, cid).await? {
         return Ok(StatusCode::NOT_FOUND.into_response());
     }
@@ -67,8 +98,15 @@ pub async fn update(
 
 pub async fn delete(
     State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
     Path((sid, cid, id)): Path<(Uuid, Uuid, Uuid)>,
 ) -> Result<Response, AppError> {
+    let owner = Strategy::get_user_id(&state.inner.db, sid)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    if !can_modify(&claims, owner) {
+        return Err(AppError::Forbidden);
+    }
     if !parent_exists(&state, sid, cid).await? {
         return Ok(StatusCode::NOT_FOUND.into_response());
     }

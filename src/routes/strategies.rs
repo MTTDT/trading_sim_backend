@@ -11,7 +11,8 @@ use crate::filter_request::FilterRequest;
 use crate::http_util::{deleted, ok_or_404};
 use crate::state::{AppError, AppState};
 use crate::strategy::{NewStrategy, Strategy, TestParams, UpdateStrategy, TestResult};
-
+use crate::auth::{CurrentUser};
+use crate::role_rules::{require_admin, can_modify};
 #[derive(Deserialize)]
 pub struct ListQuery {
     pub user_id: Option<Uuid>,
@@ -31,8 +32,12 @@ pub struct ListQuery {
 )]
 pub async fn create_single(
     State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
     Json(payload): Json<NewStrategy>,
 ) -> Result<(StatusCode, Json<Strategy>), AppError> {
+    if !can_modify(&claims, payload.user_id) {
+        return Err(AppError::Forbidden);
+    }
     payload.validate()?;                      // <- 422 before touching the DB
     let strategy = Strategy::create(&state.inner.db, &payload).await?;
     Ok((StatusCode::CREATED, Json(strategy)))
@@ -49,8 +54,12 @@ pub async fn create_single(
 )]
 pub async fn get_all(
     State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
     Query(f_req): Query<FilterRequest>,
 ) -> Result<(StatusCode, Json<Vec<Strategy>>), AppError> {
+    if !require_admin(&claims){
+        return Err(AppError::Forbidden);
+    }
     let list = Strategy::get_all(&state.inner.db, f_req).await?;
     Ok((StatusCode::OK, Json(list)))
 }
@@ -66,10 +75,13 @@ pub async fn get_all(
 )]
 pub async fn get_all_by_user_id(
     State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
     Path(id): Path<Uuid>,
     Query(f_req): Query<FilterRequest>,
 ) -> Result<(StatusCode, Json<Vec<Strategy>>), AppError> {
-    
+    if !can_modify(&claims, id) {
+        return Err(AppError::Forbidden);
+    }
     let list = Strategy::get_all_by_user_id(&state.inner.db, id, f_req).await?;
     Ok((StatusCode::OK, Json(list)))
 }
@@ -88,10 +100,18 @@ pub async fn get_all_by_user_id(
 )]
 pub async fn get_one(
     State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
     Path(id): Path<Uuid>,
 ) -> Result<Response, AppError> {
+    let owner = Strategy::get_user_id(&state.inner.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    if !can_modify(&claims, owner) {
+        return Err(AppError::Forbidden);
+    }
     Ok(ok_or_404(Strategy::get_by_id(&state.inner.db, id).await?))
 }
+
 
 #[utoipa::path(
     put, path = "/strategies/{id}",
@@ -107,23 +127,24 @@ pub async fn get_one(
 )]
 pub async fn update(
     State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
     Path(id): Path<Uuid>,
     Json(payload): Json<UpdateStrategy>,
 ) -> Result<Response, AppError> {
-    payload.validate()?;
-
-    let existing = Strategy::get_by_id(&state.inner.db, id)
+    let owner = Strategy::get_user_id(&state.inner.db, id)
         .await?
         .ok_or(AppError::NotFound)?;
-        // if existing.is_builtin {
-        //     return Err(AppError::Forbidden);      
-        // }
+    if !can_modify(&claims, owner) {
+        return Err(AppError::Forbidden);
+    }
+    payload.validate()?;
 
     let updated = Strategy::update(&state.inner.db, id, &payload)
         .await?
-        .ok_or(AppError::NotFound)?;          // guards against a concurrent delete
+        .ok_or(AppError::NotFound)?; // guards against a concurrent delete
     Ok((StatusCode::OK, Json(updated)).into_response())
 }
+
 #[utoipa::path(
     delete, path = "/strategies/{id}",
     params(("id" = Uuid, Path, description = "Strategy ID")),
@@ -136,10 +157,18 @@ pub async fn update(
 )]
 pub async fn delete(
     State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, AppError> {
+    let owner = Strategy::get_user_id(&state.inner.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    if !can_modify(&claims, owner) {
+        return Err(AppError::Forbidden);
+    }
     Ok(deleted(Strategy::delete(&state.inner.db, id).await?))
 }
+
 
 #[utoipa::path(
     post, path = "/strategies/{id}/test",
@@ -155,9 +184,16 @@ pub async fn delete(
 )]
 pub async fn test_strategy(
     State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
     Path(id): Path<Uuid>,
     Json(payload): Json<TestParams>,
 ) -> Result<Response, AppError> {
+    let owner = Strategy::get_user_id(&state.inner.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    if !can_modify(&claims, owner) {
+        return Err(AppError::Forbidden);
+    }
     let strategy = Strategy::get_by_id(&state.inner.db, id)
         .await?
         .ok_or(AppError::NotFound)?;

@@ -9,13 +9,14 @@ pub struct User {
     pub id: Uuid,
     pub name: String,
     pub email: String,
+    pub role: String,
 }
 
 
 impl User {
     pub async fn create(db: &PgPool, name: &str, email: &str) -> Result<Self, sqlx::Error> {
         sqlx::query_as::<_, User>(
-            "INSERT INTO users (name, email) VALUES ($1, $2) RETURNING id, name, email",
+            "INSERT INTO users (name, email) VALUES ($1, $2) RETURNING id, name, email, role",
         )
         .bind(name)
         .bind(email)
@@ -28,7 +29,7 @@ impl User {
 
 
         sqlx::query_as::<_, User>(
-            r#"SELECT id, name, email FROM users
+            r#"SELECT id, name, email, role FROM users
             WHERE ($1::text IS NULL OR name ILIKE $1)
             ORDER BY name, id LIMIT $2 OFFSET $3"#,
         )
@@ -41,7 +42,7 @@ impl User {
 
 
     pub async fn get_by_id(db: &PgPool, id: Uuid) -> Result<Option<Self>, sqlx::Error> {
-        sqlx::query_as::<_, User>("SELECT id, name, email FROM users WHERE id = $1")
+        sqlx::query_as::<_, User>("SELECT id, name, email, role FROM users WHERE id = $1")
             .bind(id)
             .fetch_optional(db)
             .await
@@ -58,7 +59,7 @@ impl User {
              SET name  = COALESCE($2, name),
                  email = COALESCE($3, email)
              WHERE id = $1
-             RETURNING id, name, email",
+             RETURNING id, name, email, role",
         )
         .bind(id)
         .bind(name)

@@ -75,6 +75,15 @@ impl StrategyIndicator {
         .await
     }
 
+    pub async fn get_user_id(db: &PgPool, id: Uuid) -> Result<Option<Uuid>, sqlx::Error> {
+        sqlx::query_scalar("SELECT s.user_id FROM strategies s
+                            JOIN strategy_indicators si ON si.strategy_id = s.id
+                            WHERE si.id = $1")
+            .bind(id)
+            .fetch_optional(db)
+            .await
+    }
+
     pub async fn update(
         db: &PgPool,
         id: Uuid,
@@ -105,4 +114,5 @@ impl StrategyIndicator {
             .await?;
         Ok(r.rows_affected() > 0)
     }
+
 }

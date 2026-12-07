@@ -8,6 +8,7 @@ mod collections;
 mod stocks;
 mod holdings;
 
+
 pub mod auth;
 mod oauth;
 
@@ -79,8 +80,17 @@ pub fn build_router(state: AppState) -> axum::Router {
         .route("/stocks", get(stocks::get_all).post(stocks::create_single))
         .route("/stocks/{id}", get(stocks::get_one).put(stocks::update).delete(stocks::delete))
 
+        //auth
+        .route("/auth/register", post(auth::register))
+        .route("/auth/login", post(auth::login))
+        .route("/auth/refresh", post(auth::refresh))
+        .route("/auth/logout", post(auth::logout))
+        .route("/auth/me", get(auth::me))
+
+        //git-auth
+        .route("/auth/github", get(oauth::github_login))
+        .route("/auth/github/callback", get(oauth::github_callback))
         
-        .merge(auth::routes())
         .with_state(state)
         .merge(Scalar::with_url("/docs", ApiDoc::openapi()))
 }

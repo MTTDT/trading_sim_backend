@@ -6,6 +6,8 @@ use axum::{
 };
 use serde::Deserialize;
 use uuid::Uuid;
+use crate::auth::{CurrentUser};
+use crate::role_rules::{require_admin, can_modify};
 
 use crate::state::{AppError, AppState};
 use crate::user::User;
@@ -46,6 +48,7 @@ pub async fn create_single(
     State(state): State<AppState>,
     Json(payload): Json<CreateUserRequest>,
 ) -> Result<(StatusCode, Json<User>), AppError> {
+
     let user = User::create(&state.inner.db, &payload.name, &payload.email).await?;
     Ok((StatusCode::CREATED, Json(user)))
 }
@@ -63,7 +66,11 @@ pub async fn create_single(
 pub async fn get_all(
     State(state): State<AppState>,
     Query(f_req): Query<FilterRequest>,
+    CurrentUser(claims): CurrentUser,
 ) -> Result<(StatusCode, Json<Vec<User>>), AppError> {
+    if !require_admin(&claims) {
+        return Err(AppError::Forbidden);
+    }
     let users = User::get_all(&state.inner.db, f_req).await?;
     Ok((StatusCode::OK, Json(users)))
 }
@@ -81,8 +88,12 @@ pub async fn get_all(
 )]
 pub async fn get_one(
     State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
     Path(id): Path<Uuid>,
 ) -> Result<Response, AppError> {
+    if !can_modify(&claims, id) {
+        return Err(AppError::Forbidden);
+    }
     match User::get_by_id(&state.inner.db, id).await? {
         Some(user) => Ok((StatusCode::OK, Json(user)).into_response()),
         None => Ok(StatusCode::NOT_FOUND.into_response()),
@@ -106,8 +117,12 @@ pub async fn get_one(
 pub async fn update(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
+    CurrentUser(claims): CurrentUser,
     Json(payload): Json<UpdateUserRequest>,
 ) -> Result<Response, AppError> {
+    if !can_modify(&claims, id) {
+        return Err(AppError::Forbidden);
+    }
     let updated = User::update(
         &state.inner.db,
         id,
@@ -137,7 +152,11 @@ pub async fn update(
 pub async fn delete(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
+    CurrentUser(claims): CurrentUser,
 ) -> Result<StatusCode, AppError> {
+    if !can_modify(&claims, id) {
+        return Err(AppError::Forbidden);
+    }
     if User::delete(&state.inner.db, id).await? {
         Ok(StatusCode::NO_CONTENT)
     } else {

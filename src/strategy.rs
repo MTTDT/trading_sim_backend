@@ -121,6 +121,7 @@ struct Loaded {
 
 impl Strategy {
     pub async fn create(db: &PgPool, n: &NewStrategy) -> Result<Self, sqlx::Error> {
+
         let s = &n.settings;
         sqlx::query_as::<_, Strategy>(AssertSqlSafe(format!(
             "INSERT INTO strategies (
@@ -193,6 +194,13 @@ impl Strategy {
 
     pub async fn get_by_id(db: &PgPool, id: Uuid) -> Result<Option<Self>, sqlx::Error> {
         sqlx::query_as::<_, Strategy>(AssertSqlSafe(format!("SELECT {COLS} FROM strategies WHERE id = $1")))
+            .bind(id)
+            .fetch_optional(db)
+            .await
+    }
+
+    pub async fn get_user_id(db: &PgPool, id: Uuid) -> Result<Option<Uuid>, sqlx::Error> {
+        sqlx::query_scalar("SELECT user_id FROM strategies WHERE id = $1")
             .bind(id)
             .fetch_optional(db)
             .await
@@ -357,7 +365,7 @@ impl Strategy {
             let dd = (peak_eq - equity) / peak_eq * 100.0;
             max_dd = max_dd.max(dd);
             if !halted && self.max_drawdown_pct.map_or(false, |lim| dd >= lim) {
-                halted = true; // flatten and stop trading
+                halted = true;
                 for i in 0..m {
                     if pos[i].is_some() && !sells.iter().any(|(j, _)| *j == i) { sells.push((i, "max_drawdown")); }
                 }
@@ -409,14 +417,12 @@ fn param_f(p: &Value, k: &str, default: f64) -> f64 {
     p.get(k).and_then(|v| v.as_f64()).unwrap_or(default)
 }
 
-/// Simple moving average. None until there are `n` bars.
 fn sma(c: &[f64], n: usize) -> Vec<Option<f64>> {
     (0..c.len())
         .map(|i| (n > 0 && i + 1 >= n).then(|| c[i + 1 - n..=i].iter().sum::<f64>() / n as f64))
         .collect()
 }
 
-/// RSI with Wilder smoothing. None until there are `n + 1` bars.
 fn rsi(c: &[f64], n: usize) -> Vec<Option<f64>> {
     let mut out = vec![None; c.len()];
     if n == 0 || c.len() <= n { return out; }
@@ -439,8 +445,7 @@ fn rsi(c: &[f64], n: usize) -> Vec<Option<f64>> {
     out
 }
 
-/// One bool per bar: "this indicator is firing on this bar".
-/// Only closing prices are available from the market data right now.
+
 fn compute_signal(ind: &Indicator, params: &Value, close: &[f64]) -> Result<Vec<bool>, AppError> {
     match ind.builtin_key.as_deref() {
         // fast SMA above slow SMA. params: {"fast": 10, "slow": 30}
@@ -454,7 +459,6 @@ fn compute_signal(ind: &Indicator, params: &Value, close: &[f64]) -> Result<Vec<
                 .collect())
         }
 
-        // RSI below/above a level. params: {"period": 14, "level": 30, "direction": "below"|"above"}
         Some("rsi") => {
             let r = rsi(close, param_f(params, "period", 14.0) as usize);
             let level = param_f(params, "level", 30.0);
@@ -486,7 +490,6 @@ fn close_pos(cash: &mut f64, trades: &mut Vec<Trade>, sym: &str, p: Pos, price: 
     });
 }
 
-/// Combine the indicators of one role at bar `t` according to the strategy mode.
 fn combine(mode: &str, items: &[&Loaded], t: usize, threshold: Option<f64>) -> bool {
     if items.is_empty() {
         return false;
@@ -506,11 +509,6 @@ fn combine(mode: &str, items: &[&Loaded], t: usize, threshold: Option<f64>) -> b
         _ => false,
     }
 }
-
-
-//deepseek slop
-
-// strategy.rs
 
 /// Modes understood by `combine`. Keep in sync with that function.
 const MODES: &[&str] = &["all", "any", "majority", "weighted"];
