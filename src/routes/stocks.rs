@@ -75,18 +75,18 @@ pub async fn get_all(
 pub async fn get_one(
     State(state): State<AppState>,
     CurrentUser(_claims): CurrentUser,
-    Path(id): Path<Uuid>,
+    Path(symbol): Path<String>,
 ) -> Result<Response, AppError> {
-    Ok(ok_or_404(Stock::get_by_id(&state.inner.db, id).await?))
+    Ok(ok_or_404(Stock::get_by_id(&state.inner.db, &symbol).await?))
 }
 
 #[utoipa::path(
-    put, path = "/stocks/{id}",
-    params(("id" = Uuid, Path, description = "Stock ID")),
+    put, path = "/stocks/{symbol}",
+    params(("symbol" = String, Path, description = "Stock symbol")),
     request_body = UpdateStock,
     responses(
         (status = 200, description = "Stock updated", body = Stock),
-        (status = 400, description = "Invalid UUID or malformed JSON"),
+        (status = 400, description = "Invalid symbol or malformed JSON"),
         (status = 403, description = "Admin only"),
         (status = 404, description = "Stock not found"),
         (status = 409, description = "Symbol and exchange already used by another stock"),
@@ -97,21 +97,21 @@ pub async fn get_one(
 pub async fn update(
     State(state): State<AppState>,
     CurrentUser(claims): CurrentUser,
-    Path(id): Path<Uuid>,
+    Path(symbol): Path<String>,
     Json(payload): Json<UpdateStock>,
 ) -> Result<Response, AppError> {
     if !require_admin(&claims) {
         return Err(AppError::Forbidden);
     }
-    Ok(ok_or_404(Stock::update(&state.inner.db, id, &payload).await?))
+    Ok(ok_or_404(Stock::update(&state.inner.db, &symbol, &payload).await?))
 }
 
 #[utoipa::path(
-    delete, path = "/stocks/{id}",
-    params(("id" = Uuid, Path, description = "Stock ID")),
+    delete, path = "/stocks/{symbol}",
+    params(("symbol" = String, Path, description = "Stock symbol")),
     responses(
         (status = 204, description = "Stock deleted"),
-        (status = 400, description = "Invalid UUID"),
+        (status = 400, description = "Invalid symbol"),
         (status = 403, description = "Admin only"),
         (status = 404, description = "Stock not found"),
         (status = 409, description = "Stock is still held in a collection")
@@ -121,10 +121,10 @@ pub async fn update(
 pub async fn delete(
     State(state): State<AppState>,
     CurrentUser(claims): CurrentUser,
-    Path(id): Path<Uuid>,
+    Path(symbol): Path<String>,
 ) -> Result<StatusCode, AppError> {
     if !require_admin(&claims) {
         return Err(AppError::Forbidden);
     }
-    Ok(deleted(Stock::delete(&state.inner.db, id).await?))
+    Ok(deleted(Stock::delete(&state.inner.db, &symbol).await?))
 }

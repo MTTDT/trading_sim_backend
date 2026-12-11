@@ -4,6 +4,7 @@ use uuid::Uuid;
 use crate::state::{AppError, AppState};
 use crate::strategy_indicator::StrategyIndicator;
 use crate::indicator::Indicator;
+use crate::collection::Collection;
 use crate::market_data::{get_history};
 use crate::filter_request::FilterRequest;
 use serde_json::Value;
@@ -58,6 +59,7 @@ pub struct StrategySettings {
     pub trailing_stop_pct: Option<f64>,
     pub max_open_positions: Option<i32>,
     pub max_drawdown_pct: Option<f64>,
+    pub public: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -77,6 +79,8 @@ pub struct UpdateStrategy {
 
 #[derive(Debug, Default, Deserialize, ToSchema)]
 pub struct TestParams {
+    pub collection_id: Option<Uuid>,
+
     #[schema(example = "1y")]
     pub time_frame: Option<String>, 
 
@@ -171,6 +175,25 @@ impl Strategy {
         .await
     }
 
+    pub async fn get_all_public(
+        db: &PgPool,
+        f_req: FilterRequest,
+    ) -> Result<Vec<Self>, sqlx::Error> {
+        let (pattern, limit, offset) = f_req.resolve();
+
+        sqlx::query_as::<_, Strategy>(AssertSqlSafe(format!(
+            "SELECT {COLS} FROM strategies
+             WHERE public = true AND ($1::text IS NULL OR name ILIKE $1)
+             ORDER BY name, id
+             LIMIT $2 OFFSET $3"
+        )))
+        .bind(pattern)
+        .bind(limit)
+        .bind(offset)
+        .fetch_all(db)
+        .await
+    }
+
     pub async fn get_all_by_user_id(
         db: &PgPool,
         user_id: Uuid,
@@ -228,6 +251,7 @@ impl Strategy {
                 trailing_stop_pct  = COALESCE($13::numeric, trailing_stop_pct),
                 max_open_positions = COALESCE($14, max_open_positions),
                 max_drawdown_pct   = COALESCE($15::numeric, max_drawdown_pct),
+                public             = COALESCE($16, public),
                 updated_at         = now()
              WHERE id = $1
              RETURNING {COLS}"
@@ -247,6 +271,7 @@ impl Strategy {
         .bind(s.trailing_stop_pct)
         .bind(s.max_open_positions)
         .bind(s.max_drawdown_pct)
+        .bind(s.public)
         .fetch_optional(db)
         .await
     }
@@ -259,26 +284,123 @@ impl Strategy {
         Ok(r.rows_affected() > 0)
     }
 
+    pub async fn set_public(db: &PgPool, id: Uuid, public: bool) -> Result<(), sqlx::Error> {
+        sqlx::query("UPDATE strategies SET public = $2, updated_at = now() WHERE id = $1")
+            .bind(id)
+            .bind(public)
+            .execute(db)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn deep_copy(
+        db: &PgPool,
+        source_id: Uuid,
+        new_owner: Uuid,
+        new_name: Option<String>,
+    ) -> Result<Uuid, sqlx::Error> {
+        let mut tx = db.begin().await?;
+
+        // 1. Copy the strategy row. `public` resets to false; new owner is the caller.
+        let new_strategy_id: Uuid = sqlx::query_scalar(
+            "INSERT INTO strategies (
+                user_id, name, description, entry_mode, exit_mode,
+                entry_threshold, exit_threshold, initial_capital, max_position_pct,
+                risk_per_trade_pct, stop_loss_pct, take_profit_pct, trailing_stop_pct,
+                max_open_positions, max_drawdown_pct, public
+            )
+            SELECT $2, COALESCE($3, name || ' (copy)'), description, entry_mode, exit_mode,
+                    entry_threshold, exit_threshold, initial_capital, max_position_pct,
+                    risk_per_trade_pct, stop_loss_pct, take_profit_pct, trailing_stop_pct,
+                    max_open_positions, max_drawdown_pct, false
+            FROM strategies WHERE id = $1
+            RETURNING id",
+        )
+        .bind(source_id)
+        .bind(new_owner)
+        .bind(&new_name)
+        .fetch_one(&mut *tx)
+        .await?;
+
+        // 2. Copy indicator links (duplicated, not shared).
+        sqlx::query(
+            "INSERT INTO strategy_indicators (strategy_id, indicator_id, role, params, weight, position)
+            SELECT $1, indicator_id, role, params, weight, position
+            FROM strategy_indicators WHERE strategy_id = $2",
+        )
+        .bind(new_strategy_id)
+        .bind(source_id)
+        .execute(&mut *tx)
+        .await?;
+
+        // 3. Copy collections one-by-one (names are not unique — map by id).
+        //    `collections` is (id, strategy_id, name) — no description/position.
+        let old_collections: Vec<(Uuid, String)> = sqlx::query_as(
+            "SELECT id, name
+            FROM collections
+            WHERE strategy_id = $1
+            ORDER BY name, id",
+        )
+        .bind(source_id)
+        .fetch_all(&mut *tx)
+        .await?;
+
+        for (old_cid, name) in &old_collections {
+            let new_cid: Uuid = sqlx::query_scalar(
+                "INSERT INTO collections (strategy_id, name)
+                VALUES ($1, $2)
+                RETURNING id",
+            )
+            .bind(new_strategy_id)
+            .bind(name)
+            .fetch_one(&mut *tx)
+            .await?;
+
+            // 4. Copy holdings for this collection.
+            //    `holdings` is (id, collection_id, stock_symbol, quantity, notes).
+            //    Stock rows are global and referenced by symbol — not copied.
+            sqlx::query(
+                "INSERT INTO holdings (collection_id, stock_symbol, quantity, notes)
+                SELECT $1, stock_symbol, quantity, notes
+                FROM holdings WHERE collection_id = $2",
+            )
+            .bind(new_cid)
+            .bind(old_cid)
+            .execute(&mut *tx)
+            .await?;
+        }
+
+        tx.commit().await?;
+        Ok(new_strategy_id)
+    }
+
     pub async fn test_strategy(&self, db: &PgPool, p: &TestParams) -> Result<TestResult, AppError> {
         let db_err = |e: sqlx::Error| AppError::Internal(e.to_string());
 
+        if let Some(cid) = p.collection_id {
+            if Collection::get_in_strategy(db, self.id, cid).await.map_err(db_err)?.is_none() {
+                return Err(AppError::NotFound);
+            }
+        }
+
         let symbols: Vec<String> = sqlx::query_scalar(
-            "SELECT DISTINCT s.symbol FROM collections c
-             JOIN holdings h ON h.collection_id = c.id
-             JOIN stocks s ON s.id = h.stock_id
-             WHERE c.strategy_id = $1 ORDER BY s.symbol",
+            "SELECT DISTINCT h.stock_symbol FROM collections c
+            JOIN holdings h ON h.collection_id = c.id
+            WHERE c.strategy_id = $1
+            AND ($2::uuid IS NULL OR c.id = $2)
+            ORDER BY h.stock_symbol",
         )
         .bind(self.id)
+        .bind(p.collection_id)
         .fetch_all(db)
         .await
         .map_err(db_err)?;
         if symbols.is_empty() {
             return Err(AppError::Validation(
-                "strategy has no stocks in its collections".into()
+                "the selected collection has no stocks".into(),
             ));
         }
 
-        //The strategy's indicators (role / params / weight) joined with their definitions
         let links = StrategyIndicator::get_for_strategy(db, self.id).await.map_err(db_err)?;
         let mut defs = Vec::new();
         for l in &links {

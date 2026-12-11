@@ -31,8 +31,8 @@ use utoipa_scalar::{Scalar, Servable};
         stocks::create_single, stocks::get_all, stocks::get_one,
         stocks::update, stocks::delete,
         collections::create_single, collections::get_all, collections::get_one,
-        collections::update, collections::delete,
-    ),
+        collections::update, collections::delete
+        ),
     components(schemas(/* ... */)),
     tags(
         (name = "users", description = "Naudotojai"),
@@ -62,7 +62,9 @@ pub fn build_router(state: AppState) -> axum::Router {
         .route("/strategies/{id}", get(strategies::get_one).put(strategies::update).delete(strategies::delete))
         .route("/strategies/{id}/test", post(strategies::test_strategy))
         .route("/users/{id}/strategies", get(strategies::get_all_by_user_id))
-     
+        .route("/strategies/{id}/copy", post(strategies::copy))
+        .route("/strategies/{id}/unpublish", post(strategies::unpublish))
+        .route("/strategies/public", get(strategies::get_all_public))
 
         // strategy -> indicators
         .route("/strategies/{id}/indicators",get(strategy_indicators::get_all).post(strategy_indicators::add))

@@ -60,11 +60,20 @@ impl Collection {
     }
 
     pub async fn delete(db: &PgPool, strategy_id: Uuid, id: Uuid) -> Result<bool, sqlx::Error> {
+        let mut tx = db.begin().await?;
+
+        sqlx::query("DELETE FROM holdings WHERE collection_id = $1")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+
         let r = sqlx::query("DELETE FROM collections WHERE id = $1 AND strategy_id = $2")
             .bind(id)
             .bind(strategy_id)
-            .execute(db)
+            .execute(&mut *tx)
             .await?;
+
+        tx.commit().await?;
         Ok(r.rows_affected() > 0)
     }
 }

@@ -52,8 +52,8 @@ pub async fn create_single(
     if !parent_exists(&state, sid, cid).await? {
         return Ok(StatusCode::NOT_FOUND.into_response());
     }
-    if Stock::get_by_id(&state.inner.db, payload.stock_id).await?.is_none() {
-        return Ok(StatusCode::UNPROCESSABLE_ENTITY.into_response()); // unknown stock_id in body
+    if Stock::get_by_id(&state.inner.db, &payload.symbol).await?.is_none() {
+        return Ok(StatusCode::UNPROCESSABLE_ENTITY.into_response()); 
     }
     match Holding::add(&state.inner.db, cid, &payload).await? {
         Some(h) => Ok((StatusCode::CREATED, Json(h)).into_response()),

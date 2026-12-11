@@ -2,15 +2,14 @@ use serde::{Deserialize, Serialize};
 use sqlx::{AssertSqlSafe, PgPool};
 use uuid::Uuid;
 
-const SELECT: &str = "SELECT h.id, h.collection_id, h.stock_id, s.symbol, s.name,
+const SELECT: &str = "SELECT h.id, h.collection_id, h.stock_symbol AS symbol, s.name,
         h.quantity::float8 AS quantity, h.notes, h.created_at::text AS created_at
-    FROM holdings h JOIN stocks s ON s.id = h.stock_id";
+    FROM holdings h JOIN stocks s ON s.symbol = h.stock_symbol";
 
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct Holding {
     pub id: Uuid,
     pub collection_id: Uuid,
-    pub stock_id: Uuid,
     pub symbol: String,
     pub name: String,
     pub quantity: f64,
@@ -20,7 +19,7 @@ pub struct Holding {
 
 #[derive(Debug, Deserialize)]
 pub struct NewHolding {
-    pub stock_id: Uuid,
+    pub symbol: String,
     pub quantity: Option<f64>,
     pub notes: Option<String>,
 }
@@ -53,13 +52,13 @@ impl Holding {
 
     pub async fn add(db: &PgPool, collection_id: Uuid, n: &NewHolding) -> Result<Option<Self>, sqlx::Error> {
         let row: Option<(Uuid,)> = sqlx::query_as(
-            "INSERT INTO holdings (collection_id, stock_id, quantity, notes)
-             VALUES ($1, $2, COALESCE($3::numeric, 0), $4)
-             ON CONFLICT (collection_id, stock_id) DO NOTHING
+            "INSERT INTO holdings (collection_id, stock_symbol, quantity, notes)
+             VALUES ($1, upper($2), COALESCE($3::numeric, 0), $4)
+             ON CONFLICT (collection_id, stock_symbol) DO NOTHING
              RETURNING id",
         )
         .bind(collection_id)
-        .bind(n.stock_id)
+        .bind(&n.symbol)
         .bind(n.quantity)
         .bind(&n.notes)
         .fetch_optional(db)

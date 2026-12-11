@@ -64,6 +64,14 @@ pub async fn get_all(
     Ok((StatusCode::OK, Json(list)))
 }
 
+pub async fn get_all_public(
+    State(state): State<AppState>,
+    Query(f_req): Query<FilterRequest>,
+) -> Result<(StatusCode, Json<Vec<Strategy>>), AppError> {
+    let list = Strategy::get_all_public(&state.inner.db, f_req).await?;
+    Ok((StatusCode::OK, Json(list)))
+}
+
 #[utoipa::path(
     get, path = "/users/{id}/strategies",
     params(("id" = Uuid, Path, description = "User ID"), FilterRequest),
@@ -103,13 +111,14 @@ pub async fn get_one(
     CurrentUser(claims): CurrentUser,
     Path(id): Path<Uuid>,
 ) -> Result<Response, AppError> {
-    let owner = Strategy::get_user_id(&state.inner.db, id)
+    let strategy = Strategy::get_by_id(&state.inner.db, id)
         .await?
         .ok_or(AppError::NotFound)?;
-    if !can_modify(&claims, owner) {
+
+    if !strategy.public && !can_modify(&claims, strategy.user_id) {
         return Err(AppError::Forbidden);
     }
-    Ok(ok_or_404(Strategy::get_by_id(&state.inner.db, id).await?))
+    Ok((StatusCode::OK, Json(strategy)).into_response())
 }
 
 
@@ -199,4 +208,70 @@ pub async fn test_strategy(
         .ok_or(AppError::NotFound)?;
     let result = strategy.test_strategy(&state.inner.db, &payload).await?;
     Ok((StatusCode::OK, Json(result)).into_response())
+}
+
+#[utoipa::path(
+    post, path = "/strategies/{id}/copy",
+    params(("id" = Uuid, Path, description = "Strategy ID to copy")),
+    responses(
+        (status = 201, description = "Copy created, owned by the caller", body = Strategy),
+        (status = 400, description = "Invalid UUID"),
+        (status = 403, description = "Strategy is not public and not owned by caller"),
+        (status = 404, description = "Strategy not found")
+    ),
+    tag = "strategies"
+)]
+pub async fn copy(
+    State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
+    Path(id): Path<Uuid>,
+) -> Result<(StatusCode, Json<Strategy>), AppError> {
+    let original = Strategy::get_by_id(&state.inner.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+
+
+    if !original.public {
+        return Err(AppError::Forbidden);
+    }
+
+    let new_id = Strategy::deep_copy(
+        &state.inner.db,
+        id,
+        claims.sub,
+        Some(format!("{} (copy)", original.name)),
+    )
+    .await?;
+
+    let copy = Strategy::get_by_id(&state.inner.db, new_id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+
+    Ok((StatusCode::CREATED, Json(copy)))
+}
+
+#[utoipa::path(
+    post, path = "/strategies/{id}/unpublish",
+    params(("id" = Uuid, Path, description = "Strategy ID")),
+    responses(
+        (status = 204, description = "Strategy unpublished"),
+        (status = 400, description = "Invalid UUID"),
+        (status = 403, description = "Not the owner"),
+        (status = 404, description = "Strategy not found")
+    ),
+    tag = "strategies"
+)]
+pub async fn unpublish(
+    State(state): State<AppState>,
+    CurrentUser(claims): CurrentUser,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, AppError> {
+    let owner = Strategy::get_user_id(&state.inner.db, id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    if !can_modify(&claims, owner) {
+        return Err(AppError::Forbidden);
+    }
+    Strategy::set_public(&state.inner.db, id, false).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
