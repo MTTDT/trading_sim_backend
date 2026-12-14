@@ -16,6 +16,25 @@ use crate::user::User;
 
 use super::oauth;
 
+#[utoipa::path(
+    post,
+    path = "/auth/register",
+    operation_id = "auth_register",
+    request_body(content = RegisterRequest, example = json!({
+        "name": "Jonas Jonaitis", "email": "jonas@example.com", "password": "slaptazodis123"
+    })),
+    responses(
+        (status = 201, description = "User registered, session cookies set", body = User, example = json!({
+            "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6", "name": "Jonas Jonaitis",
+            "email": "jonas@example.com", "role": "user"
+        })),
+        (status = 400, description = "Malformed JSON"),
+        (status = 409, description = "Email already exists"),
+        (status = 415, description = "Content-Type is not application/json"),
+        (status = 422, description = "Empty name, invalid email or password too short")
+    ),
+    tag = "auth"
+)]
 pub async fn register(
     State(state): State<AppState>,
     jar: CookieJar,
@@ -43,6 +62,25 @@ pub async fn register(
     Ok((StatusCode::CREATED, jar, Json(user)))
 }
 
+#[utoipa::path(
+    post,
+    path = "/auth/login",
+    operation_id = "auth_login",
+    request_body(content = LoginRequest, example = json!({
+        "email": "jonas@example.com", "password": "slaptazodis123"
+    })),
+    responses(
+        (status = 200, description = "Logged in, session cookies set", body = User, example = json!({
+            "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6", "name": "Jonas Jonaitis",
+            "email": "jonas@example.com", "role": "user"
+        })),
+        (status = 400, description = "Malformed JSON"),
+        (status = 401, description = "Wrong email or password"),
+        (status = 415, description = "Content-Type is not application/json"),
+        (status = 422, description = "Missing fields")
+    ),
+    tag = "auth"
+)]
 pub async fn login(
     State(state): State<AppState>,
     jar: CookieJar,
@@ -67,6 +105,16 @@ pub async fn login(
     ))
 }
 
+#[utoipa::path(
+    post,
+    path = "/auth/refresh",
+    operation_id = "auth_refresh",
+    responses(
+        (status = 204, description = "Session renewed, new cookies set"),
+        (status = 401, description = "Refresh cookie missing or invalid")
+    ),
+    tag = "auth"
+)]
 pub async fn refresh(
     State(state): State<AppState>,
     jar: CookieJar,
@@ -77,6 +125,15 @@ pub async fn refresh(
     Ok((jar, StatusCode::NO_CONTENT))
 }
 
+#[utoipa::path(
+    post,
+    path = "/auth/logout",
+    operation_id = "auth_logout",
+    responses(
+        (status = 204, description = "Logged out")
+    ),
+    tag = "auth"
+)]
 pub async fn logout(
     State(state): State<AppState>,
     jar: CookieJar,
@@ -85,6 +142,19 @@ pub async fn logout(
     Ok((jar, StatusCode::NO_CONTENT))
 }
 
+#[utoipa::path(
+    get,
+    path = "/auth/me",
+    operation_id = "auth_me",
+    responses(
+        (status = 200, description = "Current user", body = User, example = json!({
+            "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6", "name": "Jonas Jonaitis",
+            "email": "jonas@example.com", "role": "user"
+        })),
+        (status = 401, description = "Not logged in")
+    ),
+    tag = "auth"
+)]
 pub async fn me(
     State(state): State<AppState>,
     CurrentUser(claims): CurrentUser,

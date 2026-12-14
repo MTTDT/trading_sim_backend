@@ -1,0 +1,2369 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "backend",
+    "description": "",
+    "license": {
+      "name": ""
+    },
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "auth_login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              },
+              "example": {
+                "email": "jonas@example.com",
+                "password": "slaptazodis123"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Logged in, session cookies set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                },
+                "example": {
+                  "email": "jonas@example.com",
+                  "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+                  "name": "Jonas Jonaitis",
+                  "role": "user"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON"
+          },
+          "401": {
+            "description": "Wrong email or password"
+          },
+          "415": {
+            "description": "Content-Type is not application/json"
+          },
+          "422": {
+            "description": "Missing fields"
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "auth_logout",
+        "responses": {
+          "204": {
+            "description": "Logged out"
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "auth_me",
+        "responses": {
+          "200": {
+            "description": "Current user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                },
+                "example": {
+                  "email": "jonas@example.com",
+                  "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+                  "name": "Jonas Jonaitis",
+                  "role": "user"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in"
+          }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "auth_refresh",
+        "responses": {
+          "204": {
+            "description": "Session renewed, new cookies set"
+          },
+          "401": {
+            "description": "Refresh cookie missing or invalid"
+          }
+        }
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "auth_register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              },
+              "example": {
+                "email": "jonas@example.com",
+                "name": "Jonas Jonaitis",
+                "password": "slaptazodis123"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "User registered, session cookies set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                },
+                "example": {
+                  "email": "jonas@example.com",
+                  "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+                  "name": "Jonas Jonaitis",
+                  "role": "user"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON"
+          },
+          "409": {
+            "description": "Email already exists"
+          },
+          "415": {
+            "description": "Content-Type is not application/json"
+          },
+          "422": {
+            "description": "Empty name, invalid email or password too short"
+          }
+        }
+      }
+    },
+    "/indicators": {
+      "get": {
+        "tags": [
+          "indicators"
+        ],
+        "operationId": "get_all",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Built-in indicators plus the user's own",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Indicator"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid user_id"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "indicators"
+        ],
+        "operationId": "create_single",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewIndicator"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Indicator created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Indicator"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON"
+          },
+          "404": {
+            "description": "Owner user not found"
+          },
+          "415": {
+            "description": "Content-Type is not application/json"
+          },
+          "422": {
+            "description": "Missing or invalid fields"
+          }
+        }
+      }
+    },
+    "/indicators/{id}": {
+      "get": {
+        "tags": [
+          "indicators"
+        ],
+        "operationId": "get_one",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Indicator ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Indicator found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Indicator"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid UUID"
+          },
+          "404": {
+            "description": "Indicator not found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "indicators"
+        ],
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Indicator ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIndicator"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Indicator updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Indicator"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid UUID or malformed JSON"
+          },
+          "404": {
+            "description": "Indicator not found, or it is a built-in (read-only)"
+          },
+          "422": {
+            "description": "Invalid fields"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "indicators"
+        ],
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Indicator ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Indicator deleted"
+          },
+          "400": {
+            "description": "Invalid UUID"
+          },
+          "404": {
+            "description": "Indicator not found, or it is a built-in (read-only)"
+          },
+          "409": {
+            "description": "Indicator is still used by a strategy"
+          }
+        }
+      }
+    },
+    "/stocks": {
+      "get": {
+        "tags": [
+          "stocks"
+        ],
+        "operationId": "get_all",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of stocks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Stock"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameters"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "stocks"
+        ],
+        "operationId": "create_single",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewStock"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Stock created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stock"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON"
+          },
+          "403": {
+            "description": "Admin only"
+          },
+          "409": {
+            "description": "Stock with this symbol and exchange already exists"
+          },
+          "415": {
+            "description": "Content-Type is not application/json"
+          },
+          "422": {
+            "description": "Missing or invalid fields"
+          }
+        }
+      }
+    },
+    "/stocks/{id}": {
+      "get": {
+        "tags": [
+          "stocks"
+        ],
+        "operationId": "get_one",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Stock ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stock found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stock"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid UUID"
+          },
+          "404": {
+            "description": "Stock not found"
+          }
+        }
+      }
+    },
+    "/stocks/{symbol}": {
+      "put": {
+        "tags": [
+          "stocks"
+        ],
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "description": "Stock symbol",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStock"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Stock updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stock"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid symbol or malformed JSON"
+          },
+          "403": {
+            "description": "Admin only"
+          },
+          "404": {
+            "description": "Stock not found"
+          },
+          "409": {
+            "description": "Symbol and exchange already used by another stock"
+          },
+          "422": {
+            "description": "Invalid fields"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "stocks"
+        ],
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "description": "Stock symbol",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Stock deleted"
+          },
+          "400": {
+            "description": "Invalid symbol"
+          },
+          "403": {
+            "description": "Admin only"
+          },
+          "404": {
+            "description": "Stock not found"
+          },
+          "409": {
+            "description": "Stock is still held in a collection"
+          }
+        }
+      }
+    },
+    "/strategies": {
+      "get": {
+        "tags": [
+          "strategies"
+        ],
+        "operationId": "get_all",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_length",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public strategies",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Strategy"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameters"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "strategies"
+        ],
+        "operationId": "create_single",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewStrategy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Strategy created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Strategy"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON"
+          },
+          "404": {
+            "description": "Owner user not found"
+          },
+          "415": {
+            "description": "Content-Type is not application/json"
+          },
+          "422": {
+            "description": "Validation failed"
+          }
+        }
+      }
+    },
+    "/strategies/{id}": {
+      "get": {
+        "tags": [
+          "strategies"
+        ],
+        "operationId": "get_one",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Strategy ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Strategy found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Strategy"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid UUID"
+          },
+          "404": {
+            "description": "Strategy not found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "strategies"
+        ],
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Strategy ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStrategy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Strategy updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Strategy"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid UUID or malformed JSON"
+          },
+          "404": {
+            "description": "Strategy not found"
+          },
+          "422": {
+            "description": "Validation failed"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "strategies"
+        ],
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Strategy ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Strategy deleted"
+          },
+          "400": {
+            "description": "Invalid UUID"
+          },
+          "404": {
+            "description": "Strategy not found"
+          }
+        }
+      }
+    },
+    "/strategies/{id}/indicators": {
+      "get": {
+        "tags": [
+          "strategy-indicators"
+        ],
+        "operationId": "get_all",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Strategy ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Indicators attached to the strategy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StrategyIndicator"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid UUID"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "strategy-indicators"
+        ],
+        "operationId": "add",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Strategy ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewStrategyIndicator"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Indicator attached to the strategy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrategyIndicator"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid UUID or malformed JSON"
+          },
+          "404": {
+            "description": "Strategy or indicator not found"
+          },
+          "409": {
+            "description": "Indicator already attached"
+          },
+          "415": {
+            "description": "Content-Type is not application/json"
+          },
+          "422": {
+            "description": "Invalid role, weight, params or position"
+          }
+        }
+      }
+    },
+    "/strategies/{id}/test": {
+      "post": {
+        "tags": [
+          "strategies"
+        ],
+        "operationId": "test_strategy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Strategy ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestParams"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Backtest result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid UUID, malformed JSON or bad time_frame/bar_size"
+          },
+          "404": {
+            "description": "Strategy not found or no market data"
+          },
+          "422": {
+            "description": "Strategy cannot be tested (no stocks, no entry indicator, unsupported indicator)"
+          }
+        }
+      }
+    },
+    "/strategies/{sid}/collections": {
+      "get": {
+        "tags": [
+          "collections"
+        ],
+        "operationId": "get_all",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "path",
+            "description": "Strategy ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Collections of the strategy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Collection"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid UUID"
+          },
+          "404": {
+            "description": "Strategy not found"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "collections"
+        ],
+        "operationId": "create_single",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "path",
+            "description": "Strategy ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionName"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Collection created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Collection"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid UUID or malformed JSON"
+          },
+          "404": {
+            "description": "Strategy not found"
+          },
+          "409": {
+            "description": "A collection with this name already exists in the strategy"
+          },
+          "415": {
+            "description": "Content-Type is not application/json"
+          },
+          "422": {
+            "description": "Missing or invalid name"
+          }
+        }
+      }
+    },
+    "/strategies/{sid}/collections/{cid}": {
+      "get": {
+        "tags": [
+          "collections"
+        ],
+        "operationId": "get_one",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "path",
+            "description": "Strategy ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cid",
+            "in": "path",
+            "description": "Collection ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Collection found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Collection"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid UUID"
+          },
+          "404": {
+            "description": "Collection not found in this strategy"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "collections"
+        ],
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "path",
+            "description": "Strategy ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cid",
+            "in": "path",
+            "description": "Collection ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionName"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Collection renamed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Collection"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid UUID or malformed JSON"
+          },
+          "404": {
+            "description": "Collection not found in this strategy"
+          },
+          "409": {
+            "description": "Name already used in the strategy"
+          },
+          "422": {
+            "description": "Missing or invalid name"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "collections"
+        ],
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "path",
+            "description": "Strategy ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cid",
+            "in": "path",
+            "description": "Collection ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Collection deleted (its holdings are removed with it)"
+          },
+          "400": {
+            "description": "Invalid UUID"
+          },
+          "404": {
+            "description": "Collection not found in this strategy"
+          }
+        }
+      }
+    },
+    "/strategy-indicators/{id}": {
+      "get": {
+        "tags": [
+          "strategy-indicators"
+        ],
+        "operationId": "get_one",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Strategy-indicator link ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Link found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrategyIndicator"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid UUID"
+          },
+          "404": {
+            "description": "Link not found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "strategy-indicators"
+        ],
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Strategy-indicator link ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStrategyIndicator"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Link updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrategyIndicator"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid UUID or malformed JSON"
+          },
+          "404": {
+            "description": "Link not found"
+          },
+          "422": {
+            "description": "Invalid role, weight, params or position"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "strategy-indicators"
+        ],
+        "operationId": "remove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Strategy-indicator link ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Link removed"
+          },
+          "400": {
+            "description": "Invalid UUID"
+          },
+          "404": {
+            "description": "Link not found"
+          }
+        }
+      }
+    },
+    "/users": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "operationId": "get_all",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_length",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of users",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameters"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "operationId": "create_single",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "User created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON"
+          },
+          "409": {
+            "description": "Email already exists"
+          },
+          "415": {
+            "description": "Content-Type is not application/json"
+          },
+          "422": {
+            "description": "Missing or invalid fields"
+          }
+        }
+      }
+    },
+    "/users/{id}": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "operationId": "get_one",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid UUID"
+          },
+          "404": {
+            "description": "User not found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "User updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid UUID or malformed JSON"
+          },
+          "404": {
+            "description": "User not found"
+          },
+          "409": {
+            "description": "Email already exists"
+          },
+          "422": {
+            "description": "Invalid fields"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "users"
+        ],
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "User deleted"
+          },
+          "400": {
+            "description": "Invalid UUID"
+          },
+          "404": {
+            "description": "User not found"
+          },
+          "409": {
+            "description": "User still owns strategies or indicators"
+          }
+        }
+      }
+    },
+    "/users/{id}/strategies": {
+      "get": {
+        "tags": [
+          "strategies"
+        ],
+        "operationId": "get_all_by_user_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_length",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Strategies owned by the user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Strategy"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid UUID or query parameters"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Collection": {
+        "type": "object",
+        "required": [
+          "id",
+          "strategy_id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "strategy_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "CollectionName": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateUserRequest": {
+        "type": "object",
+        "required": [
+          "name",
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Unique email address",
+            "example": "jonas@example.com"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name",
+            "example": "Jonas Jonaitis"
+          }
+        }
+      },
+      "Indicator": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "param_schema"
+        ],
+        "properties": {
+          "builtin_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "formula": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "param_schema": {},
+          "user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "NewIndicator": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "name",
+          "formula"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "formula": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "param_schema": {},
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "NewStock": {
+        "type": "object",
+        "required": [
+          "symbol",
+          "name"
+        ],
+        "properties": {
+          "exchange": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        }
+      },
+      "NewStrategy": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/StrategySettings"
+          },
+          {
+            "type": "object",
+            "required": [
+              "user_id",
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "user_id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ]
+      },
+      "NewStrategyIndicator": {
+        "type": "object",
+        "required": [
+          "indicator_id"
+        ],
+        "properties": {
+          "indicator_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "params": {},
+          "position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "weight": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "required": [
+          "name",
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "Stock": {
+        "type": "object",
+        "required": [
+          "symbol",
+          "name",
+          "exchange"
+        ],
+        "properties": {
+          "exchange": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        }
+      },
+      "Strategy": {
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "name",
+          "entry_mode",
+          "exit_mode",
+          "initial_capital",
+          "max_position_pct",
+          "risk_per_trade_pct",
+          "max_open_positions",
+          "public"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entry_mode": {
+            "type": "string"
+          },
+          "entry_threshold": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "exit_mode": {
+            "type": "string"
+          },
+          "exit_threshold": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "initial_capital": {
+            "type": "number",
+            "format": "double"
+          },
+          "max_drawdown_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "max_open_positions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "max_position_pct": {
+            "type": "number",
+            "format": "double"
+          },
+          "name": {
+            "type": "string"
+          },
+          "public": {
+            "type": "boolean"
+          },
+          "risk_per_trade_pct": {
+            "type": "number",
+            "format": "double"
+          },
+          "stop_loss_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "take_profit_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "trailing_stop_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "StrategyIndicator": {
+        "type": "object",
+        "required": [
+          "id",
+          "strategy_id",
+          "indicator_id",
+          "role",
+          "params",
+          "weight",
+          "position"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "indicator_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "params": {},
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "role": {
+            "type": "string"
+          },
+          "strategy_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "weight": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "StrategySettings": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entry_mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entry_threshold": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "exit_mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "exit_threshold": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "initial_capital": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "max_drawdown_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "max_open_positions": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "max_position_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "public": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "risk_per_trade_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "stop_loss_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "take_profit_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "trailing_stop_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "TestParams": {
+        "type": "object",
+        "properties": {
+          "bar_size": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "1d"
+          },
+          "collection_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "time_frame": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "1y"
+          }
+        }
+      },
+      "TestResult": {
+        "type": "object",
+        "required": [
+          "initial_capital",
+          "final_equity",
+          "total_return_pct",
+          "max_drawdown_pct",
+          "trade_count",
+          "win_rate_pct",
+          "equity_curve",
+          "trades"
+        ],
+        "properties": {
+          "equity_curve": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "final_equity": {
+            "type": "number",
+            "format": "double"
+          },
+          "initial_capital": {
+            "type": "number",
+            "format": "double"
+          },
+          "max_drawdown_pct": {
+            "type": "number",
+            "format": "double"
+          },
+          "total_return_pct": {
+            "type": "number",
+            "format": "double"
+          },
+          "trade_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "trades": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Trade"
+            }
+          },
+          "win_rate_pct": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "Trade": {
+        "type": "object",
+        "required": [
+          "symbol",
+          "entry_price",
+          "exit_price",
+          "shares",
+          "pnl",
+          "reason"
+        ],
+        "properties": {
+          "entry_price": {
+            "type": "number",
+            "format": "double"
+          },
+          "exit_price": {
+            "type": "number",
+            "format": "double"
+          },
+          "pnl": {
+            "type": "number",
+            "format": "double"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "shares": {
+            "type": "number",
+            "format": "double"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        }
+      },
+      "UpdateIndicator": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "formula": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "param_schema": {}
+        }
+      },
+      "UpdateStock": {
+        "type": "object",
+        "properties": {
+          "exchange": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "UpdateStrategy": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/StrategySettings"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "UpdateStrategyIndicator": {
+        "type": "object",
+        "properties": {
+          "params": {},
+          "position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "weight": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "UpdateUserRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "User": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "users",
+      "description": "Naudotojai"
+    },
+    {
+      "name": "strategies",
+      "description": "Strategijos"
+    },
+    {
+      "name": "indicators",
+      "description": "Built-in and user-defined indicators"
+    },
+    {
+      "name": "strategy-indicators",
+      "description": "Indicators attached to a strategy"
+    },
+    {
+      "name": "stocks",
+      "description": "Tradable stocks"
+    },
+    {
+      "name": "collections",
+      "description": "Stock collections inside a strategy"
+    }
+  ]
+}

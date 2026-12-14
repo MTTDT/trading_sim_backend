@@ -31,7 +31,8 @@ use utoipa_scalar::{Scalar, Servable};
         stocks::create_single, stocks::get_all, stocks::get_one,
         stocks::update, stocks::delete,
         collections::create_single, collections::get_all, collections::get_one,
-        collections::update, collections::delete
+        collections::update, collections::delete,
+        auth::register, auth::login, auth::refresh, auth::logout, auth::me
         ),
     components(schemas(/* ... */)),
     tags(
