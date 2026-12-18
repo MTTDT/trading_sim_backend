@@ -1,7 +1,5 @@
 # Akcijų prekybos strategijų kūrimo sistema
 
-duombaze ccp
-
 
 ## 1. Sprendžiamo uždavinio aprašymas
 
