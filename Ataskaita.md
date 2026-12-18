@@ -44,9 +44,9 @@ Sistemos sudedamosios dalys:
 - **Serverio pusė** – Rust (su Axum karkasu).
 - **Duomenų bazė** – PostgreSQL.
 
-  Visos sistemos dalys įdiegtos viename serveryje – telefone su Termux. Puslapis viešai pasiekiamas per Cloudflare Tunnel, naudotojai jungiasi HTTPS protokolu. Internetinė aplikacija su serveriu bendrauja per API, o su duomenų baze duomenis keičia tik serverio pusė.
+  Visos sistemos dalys įdiegtos viename serveryje – telefone su Termux. Puslapis (frontend ir backend atskirai) viešai pasiekiamas per Cloudflare Tunnel, naudotojai jungiasi HTTPS protokolu.  Internetinė aplikacija su serveriu bendrauja API užklausomis per HTTPS, nors ir abi aplikacijos yra tame pačiame serveryje, jos komunikuoja netiesiogiai. Su duomenų baze bendraujama tik iš serverio pusės, lokaliai. Taip pat buvo naudojami ir yahoo akcijų API, kad būtų galima gauti istorinius duomenis ir Github OAuth autentifikacijos API, kad būtų galima prisijungti su Github paskyra.
 
-<img width="690" height="413" alt="Sistemos diegimo diagrama" src="https://github.com/user-attachments/assets/162eeb30-b83f-4aba-bb6f-01812dff84d9" />
+![1797603955657](image/Ataskaita/1797603955657.png)
 
 ## 3. Naudotojo sąsajos projektas
 
@@ -88,8 +88,7 @@ Rodomos kolekcijos akcijos. Jas galima pridėti, pakeisti kiekį ir pastabas arb
 
 ## 4. API specifikacija
 
-Pilna OpenAPI specifikacija su atsako kodais ir panaudojimo pavyzdžiais pateikta atskirame faile: [api documentation](backend(1).json)
-
+Pilna OpenAPI specifikacija su atsako kodais ir panaudojimo pavyzdžiais pateikta atskirame faile: [api documentaion](backend(1).json)
 
 | Metodas          | Kelias                                                | Paskirtis                                                |
 | ---------------- | ----------------------------------------------------- | -------------------------------------------------------- |
@@ -124,6 +123,7 @@ Pilna OpenAPI specifikacija su atsako kodais ir panaudojimo pavyzdžiais pateikt
 
 ## 5. Išvados
 
-1. Sukurta internetinė aplikacija ir API, leidžiantys sudaryti strategiją, priskirti jai indikatorius bei akcijų kolekcijas ir patikrinti ją su istoriniais duomenimis. Todėl strategiją galima įvertinti neaukojant tikrų pinigų.
-2. Įgyvendintas strategijų skelbimas ir kopijavimas, todėl naudotojas gali pradėti nuo kito sukurtos strategijos, o ne nuo tuščios.
+1. Vite karkaso naudojimas palengvino web aplikacijos kūrimą ir paleidimą, nes jis iš karto suteikia paruoštą dev serverį ir paprastą build procesą.
+2. Rust kalba sukompiliuotas serveris yra vienas vykdomasis failas, kuriam reikia mažai atminties ir procesoriaus resursų, todėl jis tinka veikti Termux (Telefono) aplinkoje.
 3. Sistema įdiegta telefone su Termux ir pasiekiama per Cloudflare Tunnel. Tai parodo, kad nedidelį projektą galima viešai paskelbti be nuomojamo serverio. Trūkumas – puslapio veikimas priklauso nuo telefono ir jo interneto ryšio, naudojant Claudflare Tunnel yra gaunamas atsitiktinis URL.
+4. Web aplikacijos ir Axum aplikacijos komunikacija yra netiesioginė, todėl atsiranda papildomas maršrutas (aplinkkelis), tačiau tai suteikia patogumą, nes naudotojas gali pasiekti Axum aplikaciją. Dabar žiūrint, galima buvo padaryti tiesioginę komunikaciją tarp Web ir Axum aplikacijų, o Proxy palikti tik tam, kad naudotojas galėtų pasiekti Axum aplikaciją.
