@@ -1,5 +1,6 @@
 # Akcijų prekybos strategijų kūrimo sistema
 
+
 ## 1. Sprendžiamo uždavinio aprašymas
 
 ### 1.1. Sistemos paskirtis
